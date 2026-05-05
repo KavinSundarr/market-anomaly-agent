@@ -1,0 +1,77 @@
+version: "3.9"
+
+# ============================================================
+# docker-compose.yml — market-anomaly-agent full stack
+# ============================================================
+#
+# Usage:
+#   docker compose up --build           # start everything
+#   docker compose up api               # API only
+#   docker compose up ui                # dashboard only
+#   docker compose down                 # stop all services
+#
+# Both services read secrets from your local .env file.
+# The UI expects the API to be reachable at http://api:8000
+# (service name "api" is the Docker internal hostname).
+# ============================================================
+
+services:
+  # ── FastAPI backend ──────────────────────────────────────────
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    image: market-anomaly-api:latest
+    container_name: market_anomaly_api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Override localhost URL so the dashboard can reach the API
+      FASTAPI_BASE_URL: "http://api:8000"
+    ports:
+      - "8000:8000"
+    volumes:
+      # Mount the DuckDB file from the alpha-pipeline sibling project
+      # Adjust the host path if your layout differs
+      - ../alpha-pipeline/alpha-pipeline/data:/data:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    networks:
+      - anomaly_net
+
+  # ── Streamlit dashboard ───────────────────────────────────────
+  ui:
+    build:
+      context: .
+      dockerfile: Dockerfile.ui
+    image: market-anomaly-ui:latest
+    container_name: market_anomaly_ui
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Point the dashboard at the API service (Docker network name)
+      FASTAPI_BASE_URL: "http://api:8000"
+    ports:
+      - "8501:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8501/_stcore/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    networks:
+      - anomaly_net
+
+networks:
+  anomaly_net:
+    driver: bridge
+    name: market_anomaly_network
