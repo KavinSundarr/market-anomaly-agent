@@ -14,13 +14,13 @@ flowchart TD
 
     EB["⏰ EventBridge\nScheduler\ncron(0 22 * * MON-FRI)"] -->|triggers| LMB
 
-    subgraph AWS Lambda ["☁️ AWS Lambda  (thin detector)"]
+    subgraph LAMBDA ["☁️ AWS Lambda  (thin detector)"]
         LMB["lambda_handler.py"] -->|download| S3_DB
         LMB -->|run detectors| DET["Z-score\nCUSUM\nIsolation Forest"]
         DET -->|severity ≥ threshold| POST["POST /investigate"]
     end
 
-    subgraph FastAPI Server ["🖥️ FastAPI Server  (agent host)"]
+    subgraph FASTAPI ["🖥️ FastAPI Server  (agent host)"]
         POST --> INV["POST /investigate"]
         INV --> AG["LangGraph ReAct Agent\n(Claude claude-sonnet-4-5)"]
         AG --> T1["🔧 fetch_news\n(NewsAPI + TextBlob)"]
@@ -36,7 +36,7 @@ flowchart TD
 
     S3_RPT --> UI["📊 Streamlit Dashboard\n(ui/app.py :8501)"]
     DDB --> UI
-    FastAPI Server -->|REST + WebSocket| UI
+    FASTAPI -->|REST + WebSocket| UI
 ```
 
 ---
